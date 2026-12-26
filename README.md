@@ -1,29 +1,16 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# VPN — управление подписками через Telegram
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Пользователь оплачивает или продлевает доступ в боте, добавляет членов семьи и получает ссылку для подключения. По этой ссылке сервер подбирает формат подписки для приложения. Когда срок доступа истекает, сервис отключает все каналы этого подключения.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+**TypeScript · NestJS · grammY · Drizzle ORM · SQLite · Docker**
 
-## Description
+Основная ветка — `dev`. Для настройки клиента см. [подключение](#подключение), для установки — [развёртывание на сервере](#развёртывание-на-сервере).
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Как устроен сервис
+
+- [Бот](src/bot/), [платежи](src/payment/) и [семейные аккаунты](src/family/) отвечают за управление подпиской в Telegram.
+- [PeersService](src/peers/) синхронизирует активные подключения с сетевыми сервисами.
+- [Модуль подписки](src/subscription/) формирует ссылки и конфигурации для разных клиентов. Ссылку на подписку следует хранить как пароль.
 
 ## Подключение
 
@@ -40,8 +27,8 @@ AmneziaWG в выдачу не попадает: DPI раскрывает AWG-Ha
 в коде (`AWG_ENABLED=false` его не поднимает), чтобы старые конфиги не ломались
 при откате.
 
-Подписка выдаёт VLESS+Reality TCP и, при включённых `HY2_SHARE_LINKS` /
-`SS_SHARE_LINKS`, Hysteria2 и Shadowsocks-2022. Формат выбирается по User-Agent; явный `?format=base64|singbox|xray`
+Подписка выдаёт ссылки VLESS+Reality для TCP, gRPC и XHTTP. При включённых `HY2_SHARE_LINKS` /
+`SS_SHARE_LINKS` добавляются Hysteria2 и Shadowsocks-2022 соответственно. Формат выбирается по User-Agent; явный `?format=base64|singbox|xray`
 имеет приоритет. Xray JSON содержит только Reality. Общая ссылка в боте
 не фиксирует формат, а официальный sing-box импортирует полный конфиг
 из `/sub/<uuid>/full`. Ранее выданную общую ссылку с `?format=xray`
@@ -52,18 +39,18 @@ HTTP/3. Сравнивать устойчивость с AmneziaWG можно т
 Reality использует TCP и TLS-подобный обмен, Hysteria2 и AWG зависят от UDP.
 Ни один из этих способов не гарантирует обход DPI.
 
-| Канал | Транспорт | Состояние на 13.11.2026 |
+| Канал | Транспорт | Доступность в подписке |
 |---|---|---|
 | Hysteria2 | UDP/QUIC, `HY2_PORT`, TLS `HY2_SNI`, опциональный Salamander | Выдаётся при `HY2_SHARE_LINKS`; доступность UDP и сертификат требуют проверки на работающем сервере |
 | Shadowsocks-2022 | TCP+UDP, `SS_PORT` (2096), AEAD-2022 (`2022-blake3-aes-256-gcm`) | Выдаётся при `SS_SHARE_LINKS`; без TLS-handshake — минимальный отпечаток, устойчивость проверять на конкретной сети |
 | Reality TCP | VLESS+Reality по TCP, 443 | Fallback: с 17.02.2026 режется поведенческим анализом у части сетей — первые ~16 КБ проходят, дальше заморозка |
-| Reality gRPC | gRPC (HTTP/2) + Reality, 27443 | Не выдаётся в текущей подписке |
-| Reality XHTTP | XHTTP + Reality, 27444 | Не выдаётся в текущей подписке |
+| Reality gRPC | gRPC (HTTP/2) + Reality, 27443 | Ссылка VLESS и профиль sing-box |
+| Reality XHTTP | XHTTP + Reality, 27444 | Ссылка VLESS и профиль sing-box |
 | AmneziaWG 3 | UDP, `AWG_PORT` (5667) | Не выдаётся: DPI раскрывает AWG-Handshake; демон на сервере выключен (`AWG_ENABLED=false`) |
 | CDN-фронт (Cloudflare/zrok) | — | Не работает в сети клиента — изъят из выдачи |
 
 Даты и наблюдения — не гарантия: блокировки меняются, и канал проверяется на
-конкретной сети. В текущей выдаче нет gRPC, XHTTP или CDN-фронта.
+конкретной сети. Поддержка транспорта зависит от версии клиента.
 Успешный импорт не подтверждает соединение: при отказе нужны версия клиента,
 обезличенная ошибка журнала и проверка DNS, TCP/UDP, TLS и Reality на сервере.
 
@@ -467,74 +454,21 @@ Hiddify, v2rayNG и sing-box. Deep-link'и идут текстом в code-бл�
 (AmneziaVPN / VLESS), потом платформа. Сводить их в один текст нельзя —
 сообщение не влезло бы в лимит Telegram.
 
-## Project setup
+## Локальная разработка
+
+Подготовьте `.env` по [шаблону](.env.example) с отдельными тестовыми учётными данными. Для сетевых сервисов нужны настройки хоста из раздела о развёртывании.
 
 ```bash
-$ pnpm install
+pnpm install
+pnpm run dev
 ```
 
-## Compile and run the project
+Для запуска собранной версии выполните `pnpm run build`, затем `pnpm run prod`.
+
+## Проверки
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm run test
+pnpm run test:e2e
+pnpm run test:cov
 ```
-
-## Run tests
-
-```bash
-# unit tests
-$ pnpm run test
-
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
