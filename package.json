@@ -34,7 +34,7 @@
     "@nestjs/throttler": "^6.5.0",
     "async-mutex": "^0.5.0",
     "axios": "^1.20.0",
-    "better-sqlite3": "^12.6.0",
+    "better-sqlite3": "^13.2.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "drizzle-orm": "^0.45.2",
